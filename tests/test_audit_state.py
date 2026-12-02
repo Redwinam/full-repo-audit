@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
 from pathlib import Path
@@ -33,6 +34,27 @@ class AuditStateTests(unittest.TestCase):
 
     def check(self):
         return m['validate'](self.ledger, self.findings, m['snapshot'](self.root, self.state))
+
+    def test_snapshot_records_circular_directory_links_without_traversal(self):
+        (self.root / 'loop').symlink_to(self.root, target_is_directory=True)
+        (self.root / 'self').symlink_to('self')
+        files = m['snapshot'](self.root, self.state)['files']
+        self.assertEqual(set(files), {'app.py', 'loop', 'self'})
+        self.assertTrue(files['loop'].startswith('symlink:'))
+        self.assertTrue(files['self'].startswith('symlink:'))
+
+    def test_concurrent_cli_updates_keep_all_findings(self):
+        def apply(index):
+            return subprocess.run(
+                [sys.executable, str(SCRIPT), 'apply', '--state-dir', str(self.state)],
+                input=json.dumps({'op': 'finding', 'id': str(index)}),
+                capture_output=True, text=True, check=True, timeout=10,
+            )
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(apply, range(16)))
+        findings = json.loads((self.state / 'findings.json').read_text())['findings']
+        self.assertEqual({row['id'] for row in findings}, set(map(str, range(16))))
 
     def test_init_is_not_complete(self):
         self.assertEqual(self.check()['status'], 'in_progress')
