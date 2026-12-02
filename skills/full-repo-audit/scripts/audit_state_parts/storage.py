@@ -80,11 +80,10 @@ def initialize(args):
     (state / "batches").mkdir()
     atomic_json(state / "ledger.json", ledger)
     atomic_json(state / "findings.json", {"schema_version": 1, "findings": []})
-    (state / "resume.md").write_text(
+    atomic_text(state / "resume.md",
         "# 审查续审位置\n\n状态：in_progress\n\n已建立文件清单；尚未进行语义 inventory 或审查。下一步：核对各审查面注册入口，补齐 units 与 discovery 证据。\n"
         if resolved == "zh-CN" else
-        "# Resume\n\nStatus: in_progress. File manifest seeded; semantic discovery and review have not started. Reconcile registries and add semantic units next.\n",
-        encoding="utf-8")
+        "# Resume\n\nStatus: in_progress. File manifest seeded; semantic discovery and review have not started. Reconcile registries and add semantic units next.\n")
     return {"state_dir": str(state), "files": len(snap["files"]), "mode": getattr(args, "mode", "report-only"), "status": "in_progress"}
 
 
